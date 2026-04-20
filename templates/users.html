@@ -1,0 +1,183 @@
+{% extends 'layout.html' %}
+
+{% block content %}
+
+    <div class="container mx-auto px-6 py-8 max-w-5xl">
+
+        <div class="card bg-base-100 shadow-xl mb-8">
+            <div class="card-body">
+                <h2 class="card-title text-xl mb-4">➕ Criar Novo Usuário</h2>
+                <form action="" method="post">
+                    {% csrf_token %}
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+                        <fieldset class="fieldset">
+                            <legend class="fieldset-legend">Nome</legend>
+                            {{ form.name }}
+                            {% if form.name.errors %}
+                                <p class="fieldset-label text-error">{{ form.name.errors|join:", " }}</p>
+                            {% endif %}
+                        </fieldset>
+
+                        <fieldset class="fieldset">
+                            <legend class="fieldset-legend">Idade</legend>
+                            {{ form.age }}
+                            {% if form.age.errors %}
+                                <p class="fieldset-label text-error">{{ form.age.errors|join:", " }}</p>
+                            {% endif %}
+                        </fieldset>
+
+                        <fieldset class="fieldset">
+                            <legend class="fieldset-legend">Gênero</legend>
+                            {{ form.gender }}
+                            {% if form.gender.errors %}
+                                <p class="fieldset-label text-error">{{ form.gender.errors|join:", " }}</p>
+                            {% endif %}
+                        </fieldset>
+
+                        <fieldset class="fieldset">
+                            <legend class="fieldset-legend">Estado</legend>
+                            {{ form.state }}
+                            {% if form.state.errors %}
+                                <p class="fieldset-label text-error">{{ form.state.errors|join:", " }}</p>
+                            {% endif %}
+                        </fieldset>
+
+                    </div>
+                    <div class="card-actions justify-end mt-4">
+                        <button class="btn btn-primary">Cadastrar Usuário</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card bg-base-100 shadow-xl">
+            <div class="card-body">
+                <h2 class="card-title text-xl mb-4">👥 Lista de Usuários</h2>
+                <div class="overflow-x-auto">
+                    <table class="table table-zebra w-full">
+                        <thead>
+                            <tr>
+                                <th>Nome</th>
+                                <th>Idade</th>
+                                <th>Gênero</th>
+                                <th>Estado</th>
+                                <th class="text-right">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for user in users %}
+                                <tr>
+                                    <td class="font-medium">{{ user.name }}</td>
+                                    <td>{{ user.age }}</td>
+                                    <td>{{ user.gender }}</td>
+                                    <td>{{ user.state }}</td>
+                                    <td>
+                                        <div class="flex justify-end gap-2">
+                                            <a href="{% url 'web:manage_user_data' user.id %}" class="btn btn-xs btn-outline">
+                                                🎬 Filmes
+                                            </a>
+                                            <button
+                                                type="button"
+                                                class="btn btn-xs btn-primary btn-outline js-open-recommendations"
+                                                data-url="{% url 'web:user_recommendations_modal' user.id %}">
+                                                ✨ Recomendações
+                                            </button>
+                                            <form action="{% url 'web:delete_user' user.id %}" onsubmit="return confirm('Tem certeza que deseja excluir este usuário?');" method="post">
+                                                {% csrf_token %}
+                                                <button class="btn btn-xs btn-error btn-outline">✕ Excluir</button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            {% empty %}
+                                <tr>
+                                    <td colspan="5" class="text-center text-base-content/50 py-8">
+                                        Nenhum usuário cadastrado ainda.
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <dialog id="recommendations-modal" class="modal">
+        <div class="modal-box" style="width: min(80dvw, 1400px); max-width: min(80dvw, 1400px);">
+            <form method="dialog">
+                <button class="btn btn-sm btn-circle btn-ghost absolute right-3 top-3">✕</button>
+            </form>
+            <div id="recommendations-modal-content">
+                <div class="flex items-center gap-3">
+                    <span class="loading loading-spinner loading-md"></span>
+                    <p>Carregando recomendações...</p>
+                </div>
+            </div>
+        </div>
+        <form method="dialog" class="modal-backdrop">
+            <button>close</button>
+        </form>
+    </dialog>
+
+{% endblock %}
+
+{% block scripts %}
+    <script>
+        (function () {
+            const modal = document.getElementById("recommendations-modal");
+            const modalContent = document.getElementById("recommendations-modal-content");
+
+            if (!modal || !modalContent) {
+                return;
+            }
+
+            const loadingHtml = `
+                <div class="flex items-center gap-3">
+                    <span class="loading loading-spinner loading-md"></span>
+                    <p>Carregando recomendações...</p>
+                </div>
+            `;
+
+            const errorHtml = `
+                <div class="alert alert-error">
+                    <span>Não foi possível carregar as recomendações.</span>
+                </div>
+            `;
+
+            async function openRecommendations(url) {
+                modalContent.innerHTML = loadingHtml;
+                modal.showModal();
+
+                try {
+                    const response = await fetch(url, {
+                        headers: {
+                            "X-Requested-With": "XMLHttpRequest"
+                        }
+                    });
+
+                    if (!response.ok) {
+                        throw new Error("Request failed");
+                    }
+
+                    const html = await response.text();
+                    modalContent.innerHTML = html;
+                } catch (error) {
+                    modalContent.innerHTML = errorHtml;
+                }
+            }
+
+            document.querySelectorAll(".js-open-recommendations").forEach((button) => {
+                button.addEventListener("click", function () {
+                    const url = this.getAttribute("data-url");
+                    if (!url) {
+                        return;
+                    }
+                    openRecommendations(url);
+                });
+            });
+        })();
+    </script>
+{% endblock %}

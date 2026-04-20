@@ -1,0 +1,114 @@
+{% extends 'layout.html' %}
+
+{% block content %}
+
+    <div class="p-4">
+        <h1 class="text-2xl font-bold mb-4">
+            {{ user.name }}'s watched data
+        </h1>
+    </div>
+
+    <div class="p-4">
+        <form action="" method="get" class="flex items-center gap-2">
+
+            <input type="search" name="q" placeholder="Search movies..." class="input input-bordered w-full max-w-xs" value="{{ request.GET.q }}">
+
+        </form>
+    </div>
+
+    <div class="p-4">
+
+        <div class="grid grid-cols-6 gap-4">
+
+            {% for movie in movies %}
+                <div class="rounded-lg border bg-gray-50 border-gray-50 shadow p-2 h-auto flex flex-col gap-1 relative">
+
+                    <div class="absolute top-2 left-2">
+                        {% if movie.is_watched %}
+                            <span class="badge badge-success">
+                                Watched
+                            </span>
+                        {% else %}
+                            <span class="badge badge-warning">
+                                Not Watched
+                            </span>
+                        {% endif %}
+
+                    </div>
+
+                    <div class="absolute top-2 right-2">
+                        <span class="badge badge-error">
+                            {{ movie.classification }}
+                        </span>
+                    </div>
+
+                    <div class="flex items-center justify-center max-h-48 w-full" style="height: 130px;">
+                        <img src="{{ movie.image_url }}" alt="" class="rounded-lg" style="max-height: 130px; object-fit: cover;">
+                    </div>
+
+                    <h1 class="text-lg font-bold line-clamp-1">
+                        {{ movie.name }}
+                        <span class="code text-xs text-blue-500">
+                            {{ movie.year }}
+                        </span>
+                    </h1>
+                    <div class="flex-1 flex flex-col gap-1">
+                        <span class="text-xs text-gray-500">
+                            <span class="font-bold  text-gray-800">Genre:</span> {{ movie.genre }}
+                        </span>
+                        <span class="text-xs text-gray-500">
+
+                            <span class="line-clamp-2"><span class="font-bold text-gray-800">Cast:</span> {{ movie.casts }}</span>
+                        </span>
+                    </div>
+
+                    {% if not movie.is_watched %}
+                        <button type="button" class="btn btn-sm mt-4" onclick="watch_movie('{{ user.id }}', '{{ movie.id }}')">
+                            Watch
+                        </button>
+                    {% else %}
+
+                    {% endif %}
+
+                </div>
+            {% endfor %}
+        </div>
+
+
+    </div>
+
+{% endblock %}
+
+{% block scripts %}
+    <script>
+        function watch_movie(user_id, movie_id) {
+            const url = "{% url 'web:watch_movie_ajax' 'uid' 'mid' %}"
+                .replace('uid', user_id)
+                .replace('mid', movie_id);
+
+            fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': "{{ csrf_token }}",
+                },
+                body: JSON.stringify({
+                    user_id: user_id,
+                    movie_id: movie_id,
+                }),
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        location.reload();
+                    } else {
+                        alert('An error occurred while marking the movie as watched.');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('An error occurred while marking the movie as watched.');
+                });
+        }
+    </script>
+{% endblock %}

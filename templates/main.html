@@ -1,0 +1,50 @@
+{% extends 'layout.html' %}
+
+{% block content %}
+
+    <div class="hero min-h-[55vh] bg-base-200">
+        <div class="hero-content flex-col text-center max-w-2xl">
+            <div class="text-8xl mb-2 select-none">🎬</div>
+            <h1 class="text-5xl font-bold">CineMatch</h1>
+            <p class="py-4 text-base-content/60 text-lg">
+                Sistema inteligente de recomendação de filmes com IA.
+                Cadastre usuários, registre filmes assistidos e treine o modelo de recomendação personalizado.
+            </p>
+            <div class="flex flex-wrap gap-3 justify-center">
+                <a href="{% url 'web:users' %}" class="btn btn-primary btn-lg">
+                    👥 Gerenciar Usuários
+                </a>
+                <a href="{% url 'web:train_model' %}" class="btn btn-secondary btn-lg">
+                    🧠 Treinar Modelo
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="container mx-auto px-6 py-8">
+        <div class="stats stats-vertical lg:stats-horizontal shadow w-full bg-base-100">
+            <div class="stat">
+                <div class="stat-figure text-primary">
+                    <span class="text-4xl">🎥</span>
+                </div>
+                <div class="stat-title">Filmes no catálogo</div>
+                <div class="stat-value text-primary">{{ movie_count }}</div>
+            </div>
+            <div class="stat">
+                <div class="stat-figure text-secondary">
+                    <span class="text-4xl">👥</span>
+                </div>
+                <div class="stat-title">Usuários cadastrados</div>
+                <div class="stat-value text-secondary">{{ user_count }}</div>
+            </div>
+            <div class="stat">
+                <div class="stat-figure text-accent">
+                    <span class="text-4xl">👁️</span>
+                </div>
+                <div class="stat-title">Filmes assistidos</div>
+                <div class="stat-value text-accent">{{ watched_count }}</div>
+            </div>
+        </div>
+    </div>
+
+{% endblock %}

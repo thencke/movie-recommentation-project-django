@@ -1,0 +1,21 @@
+<div id="server_messages" class="container mx-auto px-6 mt-4 space-y-2">
+    {% for m in messages %}
+        {% if m.level_tag == 'success' %}
+            <div role="alert" class="alert alert-success">
+                <span>{{ m.message }}</span>
+            </div>
+        {% elif m.level_tag == 'error' %}
+            <div role="alert" class="alert alert-error">
+                <span>{{ m.message }}</span>
+            </div>
+        {% elif m.level_tag == 'warning' %}
+            <div role="alert" class="alert alert-warning">
+                <span>{{ m.message }}</span>
+            </div>
+        {% else %}
+            <div role="alert" class="alert alert-info">
+                <span>{{ m.message }}</span>
+            </div>
+        {% endif %}
+    {% endfor %}
+</div>

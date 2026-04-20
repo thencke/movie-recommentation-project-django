@@ -1,0 +1,249 @@
+{% extends 'layout.html' %}
+
+{% block content %}
+
+    <div class="container mx-auto px-6 py-10 max-w-5xl">
+
+        <div class="card bg-base-100 shadow-xl">
+            <div class="card-body gap-6">
+
+                <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                    <div>
+                        <h1 class="text-3xl font-bold">Treinamento do Modelo</h1>
+                        <p class="text-base-content/60 mt-1">
+                            Acompanhe em tempo real as metricas de treino, como loss e accuracy.
+                        </p>
+                    </div>
+
+                    <form id="start-training-form" action="{% url 'web:train_model_start' %}" method="post">
+                        {% csrf_token %}
+                        <button id="start-training-button" class="btn btn-primary btn-lg" type="submit">
+                            Iniciar Treinamento
+                        </button>
+                    </form>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="stat bg-base-200 rounded-box">
+                        <div class="stat-title">Status</div>
+                        <div id="training-status" class="stat-value text-lg">Aguardando...</div>
+                        <div id="training-message" class="stat-desc">Sem treino em andamento.</div>
+                    </div>
+                    <div class="stat bg-base-200 rounded-box">
+                        <div class="stat-title">Epoca Atual</div>
+                        <div class="stat-value text-lg" id="current-epoch">0</div>
+                        <div class="stat-desc" id="total-epochs">de 0</div>
+                    </div>
+                    <div class="stat bg-base-200 rounded-box">
+                        <div class="stat-title">Ultima Accuracy</div>
+                        <div class="stat-value text-lg" id="last-accuracy">0.0000</div>
+                        <div class="stat-desc">Atualiza a cada epoca</div>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-sm mb-2">
+                        <span>Progresso</span>
+                        <span id="progress-label">0%</span>
+                    </div>
+                    <progress id="training-progress" class="progress progress-primary w-full" value="0" max="100"></progress>
+                </div>
+
+                <div class="bg-base-200 rounded-box p-4">
+                    <canvas id="training-chart" height="120"></canvas>
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+
+{% endblock %}
+
+{% block scripts %}
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        const startTrainingForm = document.getElementById('start-training-form');
+        const startTrainingButton = document.getElementById('start-training-button');
+        const statusEl = document.getElementById('training-status');
+        const messageEl = document.getElementById('training-message');
+        const currentEpochEl = document.getElementById('current-epoch');
+        const totalEpochsEl = document.getElementById('total-epochs');
+        const lastAccuracyEl = document.getElementById('last-accuracy');
+        const progressEl = document.getElementById('training-progress');
+        const progressLabelEl = document.getElementById('progress-label');
+
+        const chartCtx = document.getElementById('training-chart');
+        const chart = new Chart(chartCtx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [
+                    {
+                        label: 'Loss',
+                        data: [],
+                        borderColor: '#ef4444',
+                        backgroundColor: 'rgba(239, 68, 68, 0.15)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.3,
+                    },
+                    {
+                        label: 'Accuracy',
+                        data: [],
+                        borderColor: '#22c55e',
+                        backgroundColor: 'rgba(34, 197, 94, 0.12)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.3,
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        suggestedMax: 1,
+                    }
+                },
+                plugins: {
+                    legend: {
+                        labels: {
+                            color: '#d1d5db'
+                        }
+                    }
+                }
+            }
+        });
+
+        function updateButtonState(isRunning) {
+            startTrainingButton.disabled = isRunning;
+            startTrainingButton.textContent = isRunning ? 'Treinando...' : 'Iniciar Treinamento';
+        }
+
+        function setProgress(currentEpoch, totalEpochs) {
+            const total = Number(totalEpochs || 0);
+            const current = Number(currentEpoch || 0);
+            const percent = total > 0 ? Math.min(100, Math.round((current / total) * 100)) : 0;
+            progressEl.value = percent;
+            progressLabelEl.textContent = `${percent}%`;
+        }
+
+        function applyState(state) {
+            if (!state) {
+                return;
+            }
+
+            statusEl.textContent = state.stage || 'idle';
+            messageEl.textContent = state.message || '';
+
+            const currentEpoch = Number(state.current_epoch || 0);
+            const totalEpochs = Number(state.total_epochs || 0);
+            currentEpochEl.textContent = currentEpoch;
+            totalEpochsEl.textContent = `de ${totalEpochs}`;
+            setProgress(currentEpoch, totalEpochs);
+
+            const accuracyHistory = state.accuracy_history || [];
+            const lossHistory = state.loss_history || [];
+
+            chart.data.labels = lossHistory.map((_, i) => `E${i + 1}`);
+            chart.data.datasets[0].data = lossHistory;
+            chart.data.datasets[1].data = accuracyHistory;
+            chart.update();
+
+            const latestAccuracy = accuracyHistory.length > 0 ? accuracyHistory[accuracyHistory.length - 1] : 0;
+            lastAccuracyEl.textContent = Number(latestAccuracy).toFixed(4);
+
+            updateButtonState(Boolean(state.running));
+        }
+
+        function connectWebSocket() {
+            const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
+            const socket = new WebSocket(`${protocol}://${window.location.host}/ws/train/progress/`);
+
+            socket.onmessage = (event) => {
+                const payload = JSON.parse(event.data);
+                if (payload.type === 'snapshot') {
+                    applyState(payload.state);
+                    return;
+                }
+
+                if (payload.type === 'status') {
+                    statusEl.textContent = payload.stage || 'status';
+                    messageEl.textContent = payload.message || '';
+                    if (payload.total_epochs) {
+                        totalEpochsEl.textContent = `de ${payload.total_epochs}`;
+                    }
+                    updateButtonState(Boolean(payload.running));
+                    return;
+                }
+
+                if (payload.type === 'epoch') {
+                    const epoch = Number(payload.epoch || 0);
+                    const total = Number(payload.total_epochs || 0);
+                    const loss = Number(payload.loss || 0);
+                    const accuracy = Number(payload.accuracy || 0);
+
+                    statusEl.textContent = 'training';
+                    messageEl.textContent = payload.message || `Epoca ${epoch}/${total}`;
+                    currentEpochEl.textContent = epoch;
+                    totalEpochsEl.textContent = `de ${total}`;
+                    lastAccuracyEl.textContent = accuracy.toFixed(4);
+                    setProgress(epoch, total);
+
+                    chart.data.labels.push(`E${epoch}`);
+                    chart.data.datasets[0].data.push(loss);
+                    chart.data.datasets[1].data.push(accuracy);
+                    chart.update();
+                    updateButtonState(true);
+                    return;
+                }
+
+                if (payload.type === 'completed') {
+                    statusEl.textContent = 'completed';
+                    messageEl.textContent = payload.message || 'Treinamento finalizado.';
+                    updateButtonState(false);
+                    return;
+                }
+
+                if (payload.type === 'error') {
+                    statusEl.textContent = 'error';
+                    messageEl.textContent = payload.message || 'Erro no treinamento.';
+                    updateButtonState(false);
+                }
+            };
+
+            socket.onclose = () => {
+                setTimeout(connectWebSocket, 2000);
+            };
+
+            socket.onerror = () => {
+                console.error('Erro na conexao websocket de treino.');
+            };
+        }
+
+        startTrainingForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const csrf = startTrainingForm.querySelector('input[name="csrfmiddlewaretoken"]').value;
+
+            const res = await fetch(startTrainingForm.action, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': csrf,
+                },
+            });
+
+            const data = await res.json();
+            messageEl.textContent = data.message || '';
+
+            if (data.started) {
+                statusEl.textContent = 'starting';
+                updateButtonState(true);
+            }
+        });
+
+        connectWebSocket();
+    </script>
+{% endblock %}

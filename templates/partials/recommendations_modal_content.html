@@ -1,0 +1,61 @@
+<div class="space-y-4">
+    <div class="flex items-center justify-between gap-3">
+        <div>
+            <h3 class="text-xl font-bold">Recomendações para {{ user.name }}</h3>
+            <p class="text-sm opacity-70">Filmes mais relevantes de acordo com o modelo treinado.</p>
+        </div>
+        <div class="badge badge-outline">Top {{ recommendations|length }}</div>
+    </div>
+
+    {% if error_message %}
+        <div class="alert alert-warning">
+            <span>{{ error_message }}</span>
+        </div>
+    {% elif recommendations %}
+        <div class="overflow-x-auto border border-base-300 rounded-xl">
+            <table class="table table-zebra">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Capa</th>
+                        <th>Filme</th>
+                        <th>Elenco</th>
+                        <th>Ano</th>
+                        <th>Gênero</th>
+                        <th>Nota</th>
+                        <th>Score IA</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for rec in recommendations %}
+                        <tr>
+                            <td>{{ forloop.counter }}</td>
+                            <td>
+                                <div class="avatar">
+                                    <div class="w-12 rounded-lg ring ring-base-300 ring-offset-base-100 ring-offset-1">
+                                        <img src="{{ rec.movie.image_url }}" alt="Capa de {{ rec.movie.name }}" loading="lazy" />
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="font-semibold">{{ rec.movie.name }}</td>
+                            <td class="max-w-xs whitespace-normal text-sm opacity-90">{{ rec.movie.casts }}</td>
+                            <td>{{ rec.movie.year }}</td>
+                            <td>{{ rec.movie.genre }}</td>
+                            <td>{{ rec.movie.rating|floatformat:1 }}</td>
+                            <td>
+                                <div class="flex items-center gap-2">
+                                    <progress class="progress progress-primary w-24" value="{{ rec.score|floatformat:4 }}" max="1"></progress>
+                                    <span>{{ rec.score|floatformat:4 }}</span>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="alert alert-info">
+            <span>Nenhum filme disponível para recomendar para este usuário.</span>
+        </div>
+    {% endif %}
+</div>
